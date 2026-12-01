@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Fish Escape!</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" width="1280" height="720" aria-label="Fish Escape aquarium game"></canvas>
+  <noscript><p class="noscript">Fish Escape needs JavaScript turned on to play.</p></noscript>
+
+  <!-- Classic scripts (not ES modules) so the game works when opened straight from disk. Order matters. -->
+  <script src="js/util.js"></script>
+  <script src="js/fish.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/aquarium.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
