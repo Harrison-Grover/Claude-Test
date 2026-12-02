@@ -15,6 +15,9 @@ Remote `origin` → `https://github.com/Harrison-Grover/Claude-Test.git`.
 - **Release build:** `tools/build.sh` (Git Bash) inlines `style.css` and `js/*.js` into the
   single shareable file `fish-escape.html`. Re-run it after every source change and commit the
   result; never edit `fish-escape.html` by hand.
+- **Viewing on GitHub:** GitHub shows `.html` files as source code, not as a page. For ways to
+  see the page rendered, see
+  https://stackoverflow.com/questions/8446218/how-to-see-an-html-page-on-github-as-a-normal-rendered-html-page-to-see-preview
 - **Tests** (Git Bash; they run `tools/test.html` in headless Edge, which ships with Windows):
   - `tools/run-tests.sh` – smoke test: ~5 simulated minutes per mode with random steering,
     deaths, restarts, pause, rendering, NaN/out-of-bounds checks. Prints `SELFTEST OK …` or `FAIL …`.
