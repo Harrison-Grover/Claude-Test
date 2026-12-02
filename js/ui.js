@@ -165,6 +165,23 @@ const UI = {
   drawHUD(ctx, game, t) {
     const frac = game.health / 100;
     const low = frac < 0.3;
+    if (low && game.state === 'playing') {
+      // Red glow around the screen edge when health is low.
+      const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.65);
+      v.addColorStop(0, 'rgba(255,0,0,0)');
+      v.addColorStop(1, `rgba(255,40,40,${0.3 + Math.sin(t * 6) * 0.1})`);
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (game.state === 'playing' && !game.moved && game.time > 2) {
+      ctx.save();
+      ctx.translate(W / 2, H - 60);
+      const s = 1 + Math.sin(t * 5) * 0.05;
+      ctx.scale(s, s);
+      this.text(ctx, 'Use the arrow keys, or hold your finger where you want to swim!', 0, 0, 26,
+        { fill: '#ffe66d', lineWidth: 6 });
+      ctx.restore();
+    }
     // Health bar
     ctx.save();
     ctx.fillStyle = 'rgba(0,40,80,0.45)';
@@ -240,7 +257,7 @@ const UI = {
   drawGameOver(ctx, game, t) {
     ctx.fillStyle = 'rgba(3,25,50,0.55)';
     ctx.fillRect(0, 0, W, H);
-    const pw = 560, ph = 350;
+    const pw = 600, ph = 390;
     const px = (W - pw) / 2, py = (H - ph) / 2;
     ctx.fillStyle = '#fff8e7';
     ctx.strokeStyle = '#0b3a66';
@@ -264,6 +281,7 @@ const UI = {
     } else {
       this.text(ctx, `Best: ${game.bestFor(game.mode)}`, W / 2, py + 208, 24, { fill: '#0b3a66', stroke: null });
     }
+    if (game.tip) this.text(ctx, game.tip, W / 2, py + 250, 19, { fill: '#2a7d4f', stroke: null });
     this.button(ctx, game, 'Play again!', W / 2 - 120, py + ph - 100, 240, 60, () => game.toStart(), { size: 30 });
     this.text(ctx, 'or press Space', W / 2, py + ph - 20, 18, { fill: '#0b3a66', stroke: null });
   },

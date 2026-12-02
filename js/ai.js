@@ -221,6 +221,13 @@ const AI = {
       }
       case 'chase': {
         const t = p.target;
+        if (t && t.invuln > 0) {
+          // Just bumped (or just started): give up instead of hovering until it's catchable again.
+          p.target = null;
+          p.state = 'patrol';
+          p.scan = 1;
+          break;
+        }
         if (!t || !game.fish.includes(t) || !this.canSee(p, t, game, 1.25)) {
           // Lost them (hid in a plant, went behind a rock, or got away): go look where they were.
           if (t) p.lastSeen = { x: t.x, y: t.y };

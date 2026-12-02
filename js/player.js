@@ -69,7 +69,8 @@ const Player = {
   },
 
   steer(f) {
-    const speed = this.speedFor(f) * (1 - f.puff * 0.25);
+    // Note: no slow-down when a player pufferfish puffs up; that made it far weaker in playtests.
+    const speed = this.speedFor(f);
     f.maxSpeed = speed;
     const dir = this.direction(f);
     const tx = dir ? dir.x * speed * dir.k : 0;

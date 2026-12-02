@@ -92,7 +92,7 @@ class Aquarium {
     let best = null;
     for (const p of this.plants) {
       const d = Math.hypot(x - p.cx, y - p.cy);
-      if (!best || d < best.d) best = { cx: p.cx, cy: p.cy, d };
+      if (!best || d < best.d) best = { cx: p.cx, cy: p.cy, rx: p.rx, ry: p.ry, d };
     }
     return best;
   }

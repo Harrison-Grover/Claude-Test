@@ -6,14 +6,24 @@ const H = 720;
 
 const MODES = {
   easy: {
-    label: 'Easy', predSpeed: 0.75, stamina: 0.8, vision: 0.8, damage: 20,
+    label: 'Easy', predSpeed: 0.7, stamina: 0.7, vision: 0.8, damage: 15,
     startPredators: 1, maxPredators: 3, addEvery: 40, regen: 5, playerBias: 0.85,
   },
   normal: {
-    label: 'Normal', predSpeed: 0.92, stamina: 1.0, vision: 1.0, damage: 25,
+    label: 'Normal', predSpeed: 0.88, stamina: 1.0, vision: 1.0, damage: 25,
     startPredators: 2, maxPredators: 4, addEvery: 30, regen: 3, playerBias: 0.6,
   },
 };
+
+// One is shown on the game-over screen. Keep them short enough to fit the panel.
+const TIPS = [
+  'Tip: See a red ! ? A predator is chasing you. Hide!',
+  'Tip: Hiding in plants slowly heals you.',
+  'Tip: Predators can\'t see through rocks.',
+  'Tip: Predators can\'t see behind them!',
+  'Tip: Predators get tired after a long chase.',
+  'Tip: Each food flake is worth 10 points.',
+];
 
 const Game = {
   canvas: null,
@@ -33,6 +43,13 @@ const Game = {
   shake: 0,
   hover: null,
   lastHideMsg: -10,
+  // Teaching hints for first-time players (no reading of instructions needed).
+  hideLessons: 3,      // show "Hide here!" while chased until the player has escaped this many times
+  hideHint: null,      // plant to highlight this frame
+  chasedTimer: 0,      // >0 shortly after being chased
+  moved: false,        // has the player steered yet this game?
+  foodHintShown: false,
+  tip: '',
   lastT: 0,
   t: 0,
 
@@ -235,6 +252,9 @@ const Game = {
     this.time = 0;
     this.food = 0;
     this.newBest = false;
+    this.moved = false;
+    this.hideHint = null;
+    this.chasedTimer = 0;
     this.nextPredatorAt = this.modeCfg.addEvery;
     this.world.clearDynamic();
     this.state = 'playing';
@@ -272,6 +292,8 @@ const Game = {
   gameOver() {
     this.state = 'gameover';
     this.player.isPlayer = false; // it goes back to being an ordinary fish
+    this.hideHint = null;
+    this.tip = Util.choice(TIPS);
     Player.reset();
     if (this.score > this.bestFor(this.mode)) {
       this.newBest = true;
@@ -327,10 +349,13 @@ const Game = {
       f.wasHidden = f.hidden;
       f.hidden = world.isHidden(f);
     }
-    if (playing && p.hidden && !p.wasHidden && this.t - this.lastHideMsg > 1.5) {
-      this.lastHideMsg = this.t;
-      world.addText(p.x, p.y - 34, 'Hidden!', '#7cffb2', 24);
-      Sound.hide();
+    if (playing && p.hidden && !p.wasHidden) {
+      if (this.chasedTimer > 0 && this.hideLessons > 0) this.hideLessons--; // they've got it
+      if (this.t - this.lastHideMsg > 1.5) {
+        this.lastHideMsg = this.t;
+        world.addText(p.x, p.y - 34, 'Hidden!', '#7cffb2', 24);
+        Sound.hide();
+      }
     }
 
     for (const f of this.fish) {
@@ -343,6 +368,7 @@ const Game = {
 
     if (this.state === 'playing') {
       this.time += dt;
+      this.updateHints(dt);
       if (p.hidden) this.health = Math.min(100, this.health + this.modeCfg.regen * dt);
       for (let i = world.food.length - 1; i >= 0; i--) {
         const fd = world.food[i];
@@ -360,6 +386,35 @@ const Game = {
     }
   },
 
+  updateHints(dt) {
+    const p = this.player;
+    if (Player.direction(p)) this.moved = true;
+    const chased = this.predators.some((q) => q.state === 'chase' && q.target === p);
+    this.chasedTimer = chased ? 1.5 : Math.max(0, this.chasedTimer - dt);
+    this.hideHint = chased && !p.hidden && this.hideLessons > 0 ? this.world.nearestPlant(p.x, p.y) : null;
+    if (!this.foodHintShown && this.world.food.length && this.time > 4 && !UI.banner) {
+      this.foodHintShown = true;
+      UI.showBanner('Yum! Swim to the food flakes for points!', 3.5);
+    }
+  },
+
+  /** Pulsing outline of a plant's hiding zone with a bouncing "Hide here!" label. */
+  drawHideHint(ctx, t) {
+    const h = this.hideHint;
+    if (!h) return;
+    const pulse = 1 + Math.sin(t * 8) * 0.06;
+    ctx.save();
+    ctx.strokeStyle = '#7cffb2';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 8]);
+    ctx.lineDashOffset = -t * 40;
+    ctx.beginPath();
+    ctx.ellipse(h.cx, h.cy, h.rx * pulse, h.ry * pulse, 0, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+    UI.text(ctx, 'Hide here!', h.cx, h.cy + Math.sin(t * 6) * 5, 26, { fill: '#7cffb2', lineWidth: 6 });
+  },
+
   render() {
     const ctx = this.ctx;
     const t = this.t;
@@ -372,6 +427,7 @@ const Game = {
     if (this.player) this.player.draw(ctx, t);
     for (const f of this.predators) f.draw(ctx, t);
     this.world.drawFront(ctx, t);
+    if (this.state === 'playing') this.drawHideHint(ctx, t);
     for (const f of this.fish) f.drawOverlay(ctx, t);
 
     let pointer = false;
@@ -408,68 +464,6 @@ const Game = {
     this.render();
     requestAnimationFrame((n) => this.loop(n));
   },
-
-  /**
-   * `index.html?selftest`: simulate a few minutes of play synchronously (player steering at random,
-   * dying, restarting) and write the result into the page, for headless smoke testing.
-   */
-  selfTest() {
-    const out = document.createElement('pre');
-    out.id = 'selftest';
-    out.style.cssText = 'position:fixed;left:4px;bottom:0;margin:0;color:#fff;font:12px monospace';
-    document.body.appendChild(out);
-    try {
-      const dt = 1 / 60;
-      let games = 0;
-      let catches = 0;
-      const origCatch = this.onCatch.bind(this);
-      this.onCatch = (a, b) => {
-        catches++;
-        origCatch(a, b);
-      };
-      for (const mode of ['easy', 'normal']) {
-        this.state = 'start';
-        this.setMode(mode);
-        for (let frame = 0; frame < 60 * 150; frame++) {
-          if (this.state === 'start') {
-            this.pickRandom();
-            games++;
-          } else if (this.state === 'gameover') {
-            this.toStart();
-          }
-          if (frame % 90 === 0) {
-            Player.keys.clear();
-            Player.keys.add(Util.choice(Object.keys(MOVE_KEYS)));
-          }
-          this.t += dt;
-          this.update(dt);
-          if (frame % 30 === 0) this.render();
-          for (const f of this.fish) {
-            if (![f.x, f.y, f.vx, f.vy, f.angle].every(Number.isFinite)) throw new Error(`NaN in ${f.key}`);
-            if (f.x < -1 || f.x > W + 1 || f.y < 0 || f.y > H) throw new Error(`${f.key} escaped to ${f.x},${f.y}`);
-          }
-        }
-      }
-      Player.keys.clear();
-      this.onCatch = origCatch;
-      this.toStart();
-      // `?selftest=play` leaves a game running (handy for screenshots of the HUD).
-      if (/selftest=play/.test(location.search)) this.pickRandom();
-      out.textContent = `SELFTEST OK games=${games} catches=${catches} fish=${this.fish.length}`;
-    } catch (err) {
-      out.textContent = `SELFTEST FAIL ${err && err.stack ? err.stack : err}`;
-    }
-  },
 };
 
-window.addEventListener('error', (e) => {
-  if (!/selftest/.test(location.search)) return;
-  const pre = document.getElementById('selftest') || document.body.appendChild(document.createElement('pre'));
-  pre.id = 'selftest';
-  pre.textContent = `SELFTEST FAIL ${e.message} @ ${e.filename}:${e.lineno}`;
-});
-
-window.addEventListener('load', () => {
-  Game.init();
-  if (/selftest/.test(location.search)) Game.selfTest();
-});
+window.addEventListener('load', () => Game.init());

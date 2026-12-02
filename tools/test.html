@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fish Escape – dev tests</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <!-- Dev-only page: loads the real game scripts plus tools/test.js.
+       ?selftest            smoke test (random play in both modes, NaN/bounds checks)
+       ?selftest=play       same, then leaves a game running (for screenshots)
+       ?playtest            simulated playtest: bot "kids" of different skill, survival stats
+         &games=N&cap=S     games per bot/mode (default 5) and max seconds per game (default 180) -->
+  <canvas id="game" width="1280" height="720"></canvas>
+  <script src="../js/util.js"></script>
+  <script src="../js/fish.js"></script>
+  <script src="../js/ai.js"></script>
+  <script src="../js/player.js"></script>
+  <script src="../js/aquarium.js"></script>
+  <script src="../js/sound.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/main.js"></script>
+  <script src="test.js"></script>
+</body>
+</html>
