@@ -234,9 +234,60 @@ function shot(kind) {
   return `SHOT ${kind}`;
 }
 
+/** ?input: drive the game through real DOM events (pointer + keyboard), like a user would. */
+function inputTest() {
+  const c = Game.canvas;
+  const r = c.getBoundingClientRect();
+  const at = (x, y) => ({ clientX: r.left + (x * r.width) / W, clientY: r.top + (y * r.height) / H, pointerId: 1, bubbles: true });
+  const key = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+  const keyUp = (code) => window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
+  const log = [];
+  const expect = (cond, msg) => {
+    if (!cond) throw new Error(msg);
+    log.push(`ok  ${msg}`);
+  };
+
+  Game.mode = 'easy';
+  Game.toStart();
+  const fish = Game.fish.find((f) => !f.predator && !f.hidden);
+  c.dispatchEvent(new PointerEvent('pointerdown', at(fish.x, fish.y)));
+  c.dispatchEvent(new PointerEvent('pointerup', at(fish.x, fish.y)));
+  expect(Game.state === 'playing' && Game.player === fish, 'clicking a fish on the start screen starts the game as that fish');
+
+  const x0 = Game.player.x;
+  key('ArrowRight');
+  for (let i = 0; i < 60; i++) step();
+  keyUp('ArrowRight');
+  expect(Game.player.x > x0 + 40, `arrow key moves the fish (${x0.toFixed(0)} -> ${Game.player.x.toFixed(0)})`);
+
+  const p = Game.player;
+  const tx = Util.clamp(p.x - 200, 60, W - 60);
+  c.dispatchEvent(new PointerEvent('pointerdown', at(tx, p.y)));
+  const x1 = p.x;
+  for (let i = 0; i < 60; i++) step();
+  c.dispatchEvent(new PointerEvent('pointerup', at(tx, p.y)));
+  expect(p.x < x1 - 40, 'holding the pointer steers the fish toward it');
+
+  key('KeyP');
+  expect(Game.state === 'paused', 'P pauses');
+  Game.render(); // builds the pause-screen buttons
+  const resume = UI.buttons.find((b) => b.w === 260);
+  c.dispatchEvent(new PointerEvent('pointerdown', at(resume.x + 10, resume.y + 10)));
+  expect(Game.state === 'playing', 'clicking "Keep swimming!" resumes');
+
+  Game.health = 0;
+  Game.gameOver();
+  key('Space');
+  expect(Game.state === 'start', 'Space on the game-over screen goes back to the start screen');
+  key('Space');
+  expect(Game.state === 'playing', 'Space on the start screen starts with a random fish');
+  return `INPUT OK\n${log.join('\n')}`;
+}
+
 window.addEventListener('load', () => {
   try {
-    if (params.has('shot')) report(shot(params.get('shot')));
+    if (params.has('input')) report(inputTest());
+    else if (params.has('shot')) report(shot(params.get('shot')));
     else if (params.has('playtest')) report(playTest());
     else report(selfTest());
   } catch (err) {

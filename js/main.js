@@ -466,4 +466,7 @@ const Game = {
   },
 };
 
-window.addEventListener('load', () => Game.init());
+// Start once the page has loaded. If 'load' already fired (e.g. the page was injected by an
+// online HTML previewer), start straight away instead of waiting for an event that never comes.
+if (document.readyState === 'complete') Game.init();
+else window.addEventListener('load', () => Game.init());
