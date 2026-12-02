@@ -25,6 +25,12 @@ function checkFish() {
     if (![f.x, f.y, f.vx, f.vy, f.angle].every(Number.isFinite)) throw new Error(`NaN in ${f.key}`);
     if (f.x < -1 || f.x > W + 1 || f.y < 0 || f.y > H) throw new Error(`${f.key} escaped to ${f.x},${f.y}`);
   }
+  for (const fd of Game.world.food) {
+    if (![fd.x, fd.y].every(Number.isFinite)) throw new Error('NaN in food');
+    for (const c of Game.world.rocks) {
+      if (Math.hypot(fd.x - c.x, fd.y - c.y) < c.r) throw new Error(`food inside rock at ${fd.x},${fd.y}`);
+    }
+  }
 }
 
 function step() {

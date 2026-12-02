@@ -1056,10 +1056,42 @@ class Aquarium {
       f.age += dt;
       if (f.y < this.floorY - 6) {
         f.y += 24 * dt;
-        f.x += Math.sin(t * 2 + f.ph) * 10 * dt;
+        // Drift side to side in open water, but not while sliding over a rock.
+        if (!f.onRock) f.x += Math.sin(t * 2 + f.ph) * 10 * dt;
+        f.onRock = this.collideFood(f);
       }
       if (f.age > 32) this.food.splice(i, 1);
     }
+  }
+
+  /**
+   * Push a food flake out of any rock it has sunk into. Pushing it straight out from the rock's
+   * centre keeps the sideways part of its sinking, so flakes slide down the curved sides and come
+   * to rest on top of a rock. Returns true if the flake is touching a rock.
+   */
+  collideFood(f) {
+    const fr = 5; // flake radius
+    let hit = false;
+    // A few passes so flakes settle in the gaps where two rocks overlap.
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const c of this.rocks) {
+        const dx = f.x - c.x;
+        const dy = f.y - c.y;
+        const min = c.r + fr;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= min * min - 0.01) continue;
+        const d = Math.sqrt(d2);
+        const nx = d ? dx / d : 0;
+        const ny = d ? dy / d : -1;
+        f.x = c.x + nx * min;
+        f.y = c.y + ny * min;
+        hit = moved = true;
+      }
+      if (!moved) break;
+    }
+    f.x = Util.clamp(f.x, fr, this.w - fr);
+    return hit;
   }
 
   // ---------- drawing ----------
